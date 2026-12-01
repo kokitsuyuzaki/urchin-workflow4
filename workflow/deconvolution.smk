@@ -55,7 +55,7 @@ rule omnideconv_celltype:
 rule omnideconv_cluster:
     input:
         'data/seurat_annotated.RData',
-        'data/{db1}/{type}/bulk.csv'
+        'output/{db1}/{type}/{method}_celltype.RData'
     output:
         'output/{db1}/{type}/{method}_cluster.RData'
     resources:

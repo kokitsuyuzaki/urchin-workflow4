@@ -11,7 +11,3 @@
 SLURM_RESTART_COUNT=2
 
 Rscript src/omnideconv_cluster.R $@
-
-if [ $? -ne 0 ]; then
-    touch $3
-fi
