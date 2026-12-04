@@ -9,18 +9,19 @@ outfile <- commandArgs(trailingOnly=TRUE)[3]
 data_xlsx <- read.xlsx(infile1, sheetIndex=1)
 data_xlsx <- data_xlsx[, c("HPU_gene_id", "HPU_gene_name")]
 
-data_bulk <- read.table(infile2, header=TRUE, row.names=1)
-data_bulk <- data_bulk[, 6:7]
-colnames(data_bulk) <- c("cad", "cont")
-idx <- intersect(which(data_bulk$cad != 0), which(data_bulk$cont != 0))
-data_bulk <- data_bulk[idx, ]
+# featureCounts: Geneid(rownames), Chr, Start, End, Strand, Length, samples...
+data_bulk <- read.table(infile2, header=TRUE, row.names=1, check.names=FALSE)
+data_bulk <- data_bulk[, 6:ncol(data_bulk), drop=FALSE]
+# data/hpbase/trim/{sample}/star/Aligned.out.sam => {sample}
+colnames(data_bulk) <- basename(dirname(dirname(colnames(data_bulk))))
+idx <- which(apply(data_bulk != 0, 1, all))
+data_bulk <- data_bulk[idx, , drop=FALSE]
 rownames_bulk <- gsub("-mRNA-.*", "", rownames(data_bulk))
-data_bulk <- cbind(rownames_bulk, data_bulk)
 
 # Preprocess（HPU_gene_id => HPU_gene_name）
-merged_data <- merge(data_bulk, data_xlsx, by.x="rownames_bulk", by.y="HPU_gene_id")
-
-outdata <- merged_data[, 3:2]
+merged_data <- merge(cbind(rownames_bulk, data_bulk), data_xlsx,
+    by.x="rownames_bulk", by.y="HPU_gene_id")
+outdata <- merged_data[, colnames(data_bulk), drop=FALSE]
 rownames(outdata) <- make.unique(merged_data$HPU_gene_name)
 
 # Save

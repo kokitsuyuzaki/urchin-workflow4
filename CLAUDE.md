@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-ウニ（sea urchin）のバルクRNA-seqデータを対象とした解析ワークフロー。Snakemakeで構成され、データ取得から細胞型デコンボリューションまでの6段階パイプラインを実装している。urchin-workflow3のscRNA-seqアノテーション結果（`seurat_annotated.RData`）に依存する。
+バフンウニ（*Hemicentrotus pulcherrimus*）48h胚のバルクRNA-seq（Macrogen、cad/contの2検体）を対象とした解析ワークフロー。Snakemakeで構成され、データ取得から細胞型デコンボリューションまでの6段階パイプラインを実装している。
 
 ## ワークフロー実行
 
-6つのSmakefileを順番に実行する必要がある：
+6つのSnakefileを順番に実行する必要がある：
 
 ```bash
 # ローカル実行（-j でスレッド数指定）
@@ -17,10 +17,9 @@ snakemake -s workflow/qc.smk -j 4 --use-singularity
 snakemake -s workflow/index.smk -j 4 --use-singularity
 snakemake -s workflow/quantification.smk -j 4 --use-singularity
 snakemake -s workflow/summary.smk -j 4 --use-singularity
-snakemake -s workflow/deconvolution.smk -j 4 --use-singularity
+snakemake -s workflow/deconvolution.smk -j 4 --use-singularity \
+  --singularity-args "-B /home/koki/urchin-workflow3,/home/koki/urchin-workflow7"
 ```
-
-deconvolution.smkの実行前に、urchin-workflow3から `output/hpbase/cont-48h_stratified/seurat_annotated.RData` を `data/seurat_annotated.RData` にコピーする必要がある。
 
 ## 要件
 
@@ -36,15 +35,30 @@ deconvolution.smkの実行前に、urchin-workflow3から `output/hpbase/cont-48
 3. **index.smk** — STAR（ゲノムアラインメント用）とSalmon（トランスクリプトーム定量用）のインデックス作成。hpbaseとhpbase_nuclの2つのDB
 4. **quantification.smk** — STARアラインメント→featureCounts（アラインメントベース）とSalmon（アラインメントフリー）の2系統で定量
 5. **summary.smk** — MultiQC、マッピングレート集計、featureCounts統合、tximportによるSalmon結果統合
-6. **deconvolution.smk** — omnideconvパッケージで4手法（dwls, bayesprism, momf, scdc）のセルタイプデコンボリューション実行、HTMLレポート生成
+6. **deconvolution.smk** — omnideconvパッケージでセルタイプデコンボリューション実行、HTMLレポート生成
+
+### deconvolution.smk の参照とワイルドカード
+
+参照scRNA-seqはワイルドカード `{ref}` で切り替える（urchin-workflow7と同じ構成）：
+- `cont48h` — urchin-workflow3 cont-48h参照（Neuronsは1細胞型、4手法×trim/raw）。`data/ref/cont48h/seurat_annotated.RData` は `data/seurat_annotated.RData` へのシンボリックリンク
+- `integrated_n_min1` — urchin-workflow3n 72h統合オブジェクト（神経サブタイプ分割、全サブタイプ保持）。trim×3手法（dwls, bayesprism, scdc）
+- `integrated_n_96h` — 同上 + cont-96hの希少神経サブタイプ細胞を追加
+- `integrated_n_dapt` — 同上 + DAPT-72hの希少神経サブタイプ細胞を追加
+
+**注意**: 新しい3参照は72h胚のscRNA-seq、バルクは48h胚なので発生段階がずれている。
+
+出力は `output/hpbase/{ref}/{type}/` と `plot/hpbase/{ref}/{type}/` に配置される。
 
 ### ディレクトリ構成の規約
 
 - `workflow/` — Snakefileの定義
 - `src/` — シェルスクリプト（.sh）とRスクリプト（.R）。シェルスクリプトがSnakefileから呼ばれ、内部でRスクリプトをsourceする構成
 - `data/` — 入力データと中間ファイル（gitignore対象）
+- `data/ref/` — scRNA-seq参照ファイル（`{ref}/seurat_annotated.RData`）
 - `output/` — 最終出力（gitignore対象）
-- `plot/` — HTMLレポート出力先
+- `output/deconvolution_all.csv` — 全結果の集約CSV（`src/collect.R` で生成）
+- `plot/` — omnideconvのplotly HTMLレポート
+- `report/` — まとめレポート（`deconvolution_48h.html`）
 
 ### Dockerコンテナ
 
@@ -57,11 +71,13 @@ deconvolution.smkの実行前に、urchin-workflow3から `output/hpbase/cont-48
 
 - `src/Functions.R` — サンプル名、カラースキーム、実験デザインの定義（全27サンプル、9条件×3レプリケート）
 - `src/Functions2.R` — omnideconvの4手法（dwls, bayesprism, momf, scdc）のラッパー関数
-- `src/omnideconv_celltype.R` / `src/omnideconv_cluster.R` — セルタイプ/クラスターレベルのデコンボリューション実行
+- `src/bulk.R` — featureCountsからバルク発現行列を作成（カラム名自動取得、全サンプルで非ゼロの遺伝子のみ使用）
+- `src/collect.R` — 全デコンボ結果を `output/deconvolution_all.csv` に集約。omnideconvコンテナ内で実行すること
 
 ### ワイルドカードの意味
 
 - `{sample}` — シーケンスサンプルID
+- `{ref}` — scRNA-seq参照（cont48h, integrated_n_min1, integrated_n_96h, integrated_n_dapt）
 - `{type}` — `trim` または `raw`（トリミングの有無）
 - `{db1}` — `hpbase`（ゲノムDB）
 - `{db2}` — `hpbase` または `hpbase_nucl`（トランスクリプトームDB）

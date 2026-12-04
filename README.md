@@ -25,6 +25,19 @@ This workflow consists of 6 workflows as follows:
 
 ![](https://github.com/kokitsuyuzaki/urchin-workflow4/blob/main/plot/deconvolution.png?raw=true)
 
+### scRNA-seq References for Deconvolution
+
+The deconvolution workflow uses a `{ref}` wildcard to switch between scRNA-seq references:
+
+| ref | Description | Methods | Types |
+|-----|-------------|---------|-------|
+| `cont48h` | urchin-workflow3 cont-48h (Neurons as one type) | dwls, bayesprism, momf, scdc | trim, raw |
+| `integrated_n_min1` | urchin-workflow3n 72h integrated, neuron subtypes, no cell-type removal | dwls, bayesprism, scdc | trim |
+| `integrated_n_96h` | + cont-96h cells of rare neuron subtypes | dwls, bayesprism, scdc | trim |
+| `integrated_n_dapt` | + DAPT-72h cells of rare neuron subtypes | dwls, bayesprism, scdc | trim |
+
+**Note**: The three neuron-subtype references use 72h embryo scRNA-seq cells, while the bulk RNA-seq is from 48h embryos. This developmental stage mismatch should be considered when interpreting results.
+
 ## Requirements
 - Bash: GNU bash, version 4.2.46(1)-release (x86_64-redhat-linux-gnu)
 - Snakemake: 7.20.0
@@ -39,9 +52,10 @@ snakemake -s workflow/qc.smk -j 4 --use-singularity
 snakemake -s workflow/index.smk -j 4 --use-singularity
 snakemake -s workflow/quantification.smk -j 4 --use-singularity
 snakemake -s workflow/summary.smk -j 4 --use-singularity
-# Copy output/hpbase/cont-48h_stratified/seurat_annotated.RData
-# from urchin-workflow3 and then perform the workflow below
-snakemake -s workflow/deconvolution.smk -j 4 --use-singularity
+# Copy scRNA-seq references to data/ref/{ref}/seurat_annotated.RData
+# (cont48h from urchin-workflow3, others from urchin-workflow7)
+snakemake -s workflow/deconvolution.smk -j 4 --use-singularity \
+  --singularity-args "-B /home/koki/urchin-workflow3,/home/koki/urchin-workflow7"
 ```
 
 ### In Open Grid Engine
@@ -52,9 +66,8 @@ snakemake -s workflow/qc.smk -j 32 --cluster qsub --latency-wait 600 --use-singu
 snakemake -s workflow/index.smk -j 32 --cluster qsub --latency-wait 600 --use-singularity
 snakemake -s workflow/quantification.smk -j 32 --cluster qsub --latency-wait 600 --use-singularity
 snakemake -s workflow/summary.smk -j 32 --cluster qsub --latency-wait 600 --use-singularity
-# Copy output/hpbase/cont-48h_stratified/seurat_annotated.RData
-# from urchin-workflow3 and then perform the workflow below
-snakemake -s workflow/deconvolution.smk -j 32 --cluster qsub --latency-wait 600 --use-singularity
+snakemake -s workflow/deconvolution.smk -j 32 --cluster qsub --latency-wait 600 --use-singularity \
+  --singularity-args "-B /home/koki/urchin-workflow3,/home/koki/urchin-workflow7"
 ```
 
 ### In Slurm
@@ -65,9 +78,8 @@ snakemake -s workflow/qc.smk -j 32 --cluster sbatch --latency-wait 600 --use-sin
 snakemake -s workflow/index.smk -j 32 --cluster sbatch --latency-wait 600 --use-singularity
 snakemake -s workflow/quantification.smk -j 32 --cluster sbatch --latency-wait 600 --use-singularity
 snakemake -s workflow/summary.smk -j 32 --cluster sbatch --latency-wait 600 --use-singularity
-# Copy output/hpbase/cont-48h_stratified/seurat_annotated.RData
-# from urchin-workflow3 and then perform the workflow below
-snakemake -s workflow/deconvolution.smk -j 32 --cluster sbatch --latency-wait 600 --use-singularity
+snakemake -s workflow/deconvolution.smk -j 32 --cluster sbatch --latency-wait 600 --use-singularity \
+  --singularity-args "-B /home/koki/urchin-workflow3,/home/koki/urchin-workflow7"
 ```
 
 ## License
